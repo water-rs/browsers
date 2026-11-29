@@ -1,14 +1,14 @@
-version = "2.54.2"
-source_url = "https://wpewebkit.org/releases/wpewebkit-2.54.2.tar.xz"
-source_sha256 = "f3284e19e47fcb5ac8c63c2e1c113dbd65b2423eb8a545f5b345707829004f56"
+version = "2.54.3"
+source_url = "https://wpewebkit.org/releases/wpewebkit-2.54.3.tar.xz"
+source_sha256 = "787afd32ae23eac061621465390f44a462e874a9ebaba0b65521d7237fa8a5e4"
 # The release tarball ships `Tools/wpe/dependencies/apt`, which begins by
 # sourcing `Tools/glib/dependencies/apt` — a file the tarball leaves out, so
 # `Tools/wpe/install-dependencies` exits before it installs anything. The list
 # is not ours to invent, so the same file is taken from the tag the tarball was
 # cut from, pinned by digest like the tarball itself.
-glib_dependencies_url = "https://raw.githubusercontent.com/WebKit/WebKit/wpewebkit-2.54.2/Tools/glib/dependencies/apt"
+glib_dependencies_url = "https://raw.githubusercontent.com/WebKit/WebKit/wpewebkit-2.54.3/Tools/glib/dependencies/apt"
 glib_dependencies_sha256 = "804229326b955e503e15c7b4547bb2658e11a2fb86aac37298c85195b73fdf30"
-released = "2026-10-23T00:00:00Z"
+released = "2026-11-17T00:00:00Z"
 maximum_glibc = "2.35"
 minimum_clang = "18"
 smoke_timeout_seconds = "60"
