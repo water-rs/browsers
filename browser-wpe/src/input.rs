@@ -129,21 +129,22 @@ impl WpeSurfaceInput {
                 delta_y,
                 unit,
                 phase,
-            } => self.page.scroll(
-                position.x,
-                position.y,
-                // WPE scroll deltas are positive scrolling up/left (WebKit negates them into DOM
-                // WheelEvent); SurfaceInputEvent uses the W3C sign.
-                -*delta_x,
-                -*delta_y,
-                // "Precise" is WPE's word for pixel deltas: a discrete wheel
-                // notch is a step, and WebKit multiplies it by its own line
-                // height.
-                matches!(unit, ScrollUnit::Pixel),
-                scroll_stopped(*phase),
-                self.modifiers(),
-                self.time_ms(),
-            ),
+            } => {
+                let (delta_x, delta_y, precise) = wpe_scroll(*delta_x, *delta_y, *unit);
+                self.page.scroll(
+                    position.x,
+                    position.y,
+                    delta_x,
+                    delta_y,
+                    // "Precise" is WPE's word for pixel deltas: a discrete wheel
+                    // notch is a step, and WebKit multiplies it by its own line
+                    // height.
+                    precise,
+                    scroll_stopped(*phase),
+                    self.modifiers(),
+                    self.time_ms(),
+                );
+            }
             SurfaceInputEvent::Key {
                 pressed,
                 key,
@@ -298,6 +299,14 @@ impl WpeInputGpuView {
     }
 }
 
+/// Converts W3C scroll deltas and unit into WPE's sign (positive scrolling
+/// up/left) and precision flag.
+const fn wpe_scroll(delta_x: f64, delta_y: f64, unit: ScrollUnit) -> (f64, f64, bool) {
+    // WPE scroll deltas are positive scrolling up/left (WebKit negates them into DOM
+    // WheelEvent); SurfaceInputEvent uses the W3C sign.
+    (-delta_x, -delta_y, matches!(unit, ScrollUnit::Pixel))
+}
+
 /// Whether a scroll delta ends its gesture in `WPEPlatform`'s terms.
 ///
 /// `WPEPlatform`'s scroll event has one lifecycle bit, `is_stop`, set when the
@@ -447,10 +456,29 @@ const fn handed(code: Code, left: u32, right: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::{
-        Code, GesturePhase, Key, Modifiers, NamedKey, ScrollPhase, SurfacePointerButton, keysym,
-        named_keysym, scroll_stopped, wpe_modifiers, wpe_pointer_button, xkb_keycode,
+        Code, GesturePhase, Key, Modifiers, NamedKey, ScrollPhase, ScrollUnit,
+        SurfacePointerButton, keysym, named_keysym, scroll_stopped, wpe_modifiers,
+        wpe_pointer_button, wpe_scroll, xkb_keycode,
     };
     use crate::page::PointerButton;
+
+    #[test]
+    fn scroll_deltas_negate_w3c_signs_for_both_axes_and_units() {
+        let (dx, dy, precise) = wpe_scroll(12.5, 24.0, ScrollUnit::Pixel);
+        assert_eq!(dx.to_bits(), (-12.5_f64).to_bits());
+        assert_eq!(dy.to_bits(), (-24.0_f64).to_bits());
+        assert!(precise);
+
+        let (dx, dy, precise) = wpe_scroll(-8.25, -16.5, ScrollUnit::Pixel);
+        assert_eq!(dx.to_bits(), 8.25_f64.to_bits());
+        assert_eq!(dy.to_bits(), 16.5_f64.to_bits());
+        assert!(precise);
+
+        let (dx, dy, precise) = wpe_scroll(3.0, -2.0, ScrollUnit::Line);
+        assert_eq!(dx.to_bits(), (-3.0_f64).to_bits());
+        assert_eq!(dy.to_bits(), 2.0_f64.to_bits());
+        assert!(!precise);
+    }
 
     #[test]
     fn a_scroll_stops_where_its_contact_or_momentum_ends_and_a_discrete_delta_is_whole() {
