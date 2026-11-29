@@ -134,12 +134,6 @@ jobs:
       - uses: actions/checkout@v4
       - name: Trust workspace repository inside container
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - name: Install rustup if missing
-        run: |
-          command -v rustup >/dev/null || {
-            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain none --profile minimal
-            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-          }
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:

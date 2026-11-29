@@ -28,6 +28,7 @@ SYSTEM_LIBRARIES = {
 SYSTEM_GRAPHICS_LIBRARIES = {
     "libEGL.so.1",
     "libGL.so.1",
+    "libGLESv2.so.2",
     "libGLX.so.0",
     "libGLdispatch.so.0",
     "libOpenGL.so.0",
@@ -285,12 +286,21 @@ def copy_dependency_closure(
             if root in dependency.real.parents:
                 continue
             name = dependency.real.name
-            if name in SYSTEM_LIBRARIES or name in SYSTEM_GRAPHICS_LIBRARIES:
-                system_requirements.add(name)
+            library_soname = soname(dependency.real)
+            system_name = next(
+                (
+                    candidate
+                    for candidate in (dependency.loaded.name, library_soname, name)
+                    if candidate
+                    and (candidate in SYSTEM_LIBRARIES or candidate in SYSTEM_GRAPHICS_LIBRARIES)
+                ),
+                None,
+            )
+            if system_name is not None:
+                system_requirements.add(system_name)
                 continue
             destination = copy_file(dependency.real, root / "lib" / name)
             copied_sources.add(dependency)
-            library_soname = soname(dependency.real)
             if library_soname and library_soname != name:
                 link = root / "lib" / library_soname
                 if link.exists() and link.resolve() != destination.resolve():
