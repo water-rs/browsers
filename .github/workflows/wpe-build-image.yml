@@ -1,0 +1,136 @@
+name: WPE Build Image
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths:
+      - .github/containers/wpe-build/**
+      - .github/workflows/wpe-build-image.yml
+  pull_request:
+    branches: ["**"]
+    paths:
+      - .github/containers/wpe-build/**
+      - .github/workflows/wpe-build-image.yml
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: wpe-build-image-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  build:
+    name: Build / ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read minimum Clang major from source.toml
+        id: clang
+        shell: bash
+        run: |
+          major="$(sed -n 's/^minimum_clang = "\([0-9]*\)"$/\1/p' browser-wpe/runtime/source.toml)"
+          test -n "$major"
+          echo "major=$major" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build image (PR check)
+        if: github.event_name == 'pull_request'
+        uses: docker/build-push-action@v6
+        with:
+          context: .github/containers/wpe-build
+          file: .github/containers/wpe-build/Dockerfile
+          build-args: MINIMUM_CLANG=${{ steps.clang.outputs.major }}
+          push: false
+          cache-from: type=gha,scope=wpe-build-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=wpe-build-${{ matrix.arch }}
+
+      - name: Build and push image by digest
+        id: build
+        if: github.event_name != 'pull_request'
+        uses: docker/build-push-action@v6
+        with:
+          context: .github/containers/wpe-build
+          file: .github/containers/wpe-build/Dockerfile
+          build-args: MINIMUM_CLANG=${{ steps.clang.outputs.major }}
+          outputs: type=image,name=ghcr.io/${{ github.repository_owner }}/wpe-build,push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=wpe-build-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=wpe-build-${{ matrix.arch }}
+
+      - name: Record architecture digest
+        if: github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          mkdir -p digests
+          printf '%s\n' "${{ steps.build.outputs.digest }}" > "digests/${{ matrix.arch }}"
+
+      - name: Upload architecture digest
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: wpe-build-digest-${{ matrix.arch }}
+          path: digests/${{ matrix.arch }}
+          if-no-files-found: error
+
+  merge:
+    name: Publish multi-arch manifest
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      digest: ${{ steps.manifest.outputs.digest }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: wpe-build-digest-*
+          path: digests
+          merge-multiple: true
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create and inspect multi-arch manifest
+        id: manifest
+        shell: bash
+        env:
+          IMAGE: ghcr.io/${{ github.repository_owner }}/wpe-build
+        run: |
+          amd64_digest="$(tr -d '[:space:]' < digests/amd64)"
+          arm64_digest="$(tr -d '[:space:]' < digests/arm64)"
+          test -n "$amd64_digest" && test -n "$arm64_digest"
+          docker buildx imagetools create \
+            -t "${IMAGE}:bookworm" \
+            "${IMAGE}@${amd64_digest}" \
+            "${IMAGE}@${arm64_digest}"
+          digest="$(docker buildx imagetools inspect "${IMAGE}:bookworm" --format '{{json .Manifest.Digest}}' | tr -d '"')"
+          test -n "$digest"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "Published ${IMAGE}:bookworm (${IMAGE}@${digest})" | tee -a "$GITHUB_STEP_SUMMARY"
