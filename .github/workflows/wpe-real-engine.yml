@@ -114,7 +114,7 @@ jobs:
     # in at image build time.
     runs-on: ${{ matrix.runner }}
     container:
-      image: ghcr.io/water-rs/wpe-build@sha256:1449eddcf557748370f7e89bebdc14fc9544e4ac81365e9fe3307287c728925c
+      image: ghcr.io/water-rs/wpe-build@sha256:7c4a3e2ab1cfabd87f9482be88d6bd8e47419914f884a5790724592e2979a197
       options: --privileged
     timeout-minutes: 360
     strategy:
