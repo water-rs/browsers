@@ -51,6 +51,42 @@ const CEF_WHEEL_DELTA: f64 = 120.0;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 const KEYCODE_UNMAPPED: u16 = 0xffff;
 
+/// Accumulates sub-notch wheel deltas across events and converts W3C signs to
+/// CEF's integer wheel ABI.
+#[derive(Debug, Default)]
+struct WheelAccumulator {
+    /// The fraction of a wheel unit that did not survive rounding to CEF's
+    /// integer ABI. Dropping it turns a slow trackpad glide into no scroll at
+    /// all.
+    remainder: (f64, f64),
+}
+
+impl WheelAccumulator {
+    /// Converts one W3C scroll delta pair into CEF wheel units (positive
+    /// up/left), carrying any sub-unit rounding remainder to the next event.
+    ///
+    /// Returns `None` for zero-motion events, which mark the end of a
+    /// continuous gesture and have no representation in CEF's wheel ABI.
+    fn step(&mut self, delta_x: f64, delta_y: f64, unit: ScrollUnit) -> Option<(f64, f64)> {
+        if delta_x == 0.0 && delta_y == 0.0 {
+            return None;
+        }
+        // Chromium WebMouseWheelEvent is positive up/left; SurfaceInputEvent uses the W3C sign.
+        let delta_x = -delta_x;
+        let delta_y = -delta_y;
+        let multiplier = match unit {
+            ScrollUnit::Line => CEF_WHEEL_DELTA,
+            ScrollUnit::Pixel => 1.0,
+        };
+        let delta_x = delta_x.mul_add(multiplier, self.remainder.0);
+        let delta_y = delta_y.mul_add(multiplier, self.remainder.1);
+        let integral_x = delta_x.round();
+        let integral_y = delta_y.round();
+        self.remainder = (delta_x - integral_x, delta_y - integral_y);
+        Some((integral_x, integral_y))
+    }
+}
+
 /// Drives one CEF page from the backend-neutral surface input vocabulary.
 ///
 /// Holds the state CEF's windowless input ABI needs but does not carry in its
@@ -65,10 +101,7 @@ pub struct CefSurfaceInput {
     /// Both halves of CEF's modifier word — the keyboard chord and the pressed
     /// buttons — because CEF sends them in one field on every event.
     modifiers: CefInputModifiers,
-    /// The fraction of a wheel unit that did not survive rounding to CEF's
-    /// integer ABI. Dropping it turns a slow trackpad glide into no scroll at
-    /// all.
-    wheel_remainder: (f64, f64),
+    wheel: WheelAccumulator,
     pairing: KeyPairing,
 }
 
@@ -79,7 +112,7 @@ impl CefSurfaceInput {
         Self {
             page,
             modifiers: CefInputModifiers::default(),
-            wheel_remainder: (0.0, 0.0),
+            wheel: WheelAccumulator::default(),
             pairing: KeyPairing::default(),
         }
     }
@@ -228,25 +261,10 @@ impl CefSurfaceInput {
     }
 
     fn scroll(&mut self, x: f64, y: f64, delta_x: f64, delta_y: f64, unit: ScrollUnit) {
-        // The event that ends a continuous gesture carries no motion, and CEF
-        // has no wheel event that means "the gesture is over".
-        if delta_x == 0.0 && delta_y == 0.0 {
-            return;
+        if let Some((integral_x, integral_y)) = self.wheel.step(delta_x, delta_y, unit) {
+            self.page
+                .scroll(x, y, integral_x, integral_y, self.modifiers);
         }
-        // Chromium WebMouseWheelEvent is positive up/left; SurfaceInputEvent uses the W3C sign.
-        let delta_x = -delta_x;
-        let delta_y = -delta_y;
-        let multiplier = match unit {
-            ScrollUnit::Line => CEF_WHEEL_DELTA,
-            ScrollUnit::Pixel => 1.0,
-        };
-        let delta_x = delta_x.mul_add(multiplier, self.wheel_remainder.0);
-        let delta_y = delta_y.mul_add(multiplier, self.wheel_remainder.1);
-        let integral_x = delta_x.round();
-        let integral_y = delta_y.round();
-        self.wheel_remainder = (delta_x - integral_x, delta_y - integral_y);
-        self.page
-            .scroll(x, y, integral_x, integral_y, self.modifiers);
     }
 
     fn key(&mut self, pressed: bool, key: &Key, code: Code) {
@@ -589,9 +607,9 @@ mod tests {
     #[cfg(target_os = "macos")]
     use super::MacEditShortcut;
     use super::{
-        CefInputModifiers, Code, Key, KeyCall, KeyPairing, Modifiers, NamedKey, SurfaceInputEvent,
-        composition_selection, key_character, native_key_code, single_cef_character,
-        windows_virtual_key,
+        CefInputModifiers, Code, Key, KeyCall, KeyPairing, Modifiers, NamedKey, ScrollUnit,
+        SurfaceInputEvent, WheelAccumulator, composition_selection, key_character, native_key_code,
+        single_cef_character, windows_virtual_key,
     };
 
     /// A `Key` event the way a backend reports it.
@@ -814,6 +832,47 @@ mod tests {
     #[should_panic(expected = "not a character boundary")]
     fn a_composition_caret_inside_a_character_is_a_bug_in_the_backend() {
         let _ = composition_selection("日本", Some(1));
+    }
+
+    #[test]
+    fn scroll_deltas_negate_w3c_signs_and_accumulate_sub_unit_remainders() {
+        let mut wheel = WheelAccumulator::default();
+
+        // Positive W3C deltas (scroll right/down) negate to negative CEF wheel deltas.
+        let (dx, dy) = wheel
+            .step(12.0, 24.0, ScrollUnit::Pixel)
+            .expect("non-zero pixel scroll");
+        assert_eq!(dx.to_bits(), (-12.0_f64).to_bits());
+        assert_eq!(dy.to_bits(), (-24.0_f64).to_bits());
+
+        // Negative W3C deltas (scroll left/up) negate to positive CEF wheel deltas.
+        let (dx, dy) = wheel
+            .step(-5.0, -9.0, ScrollUnit::Pixel)
+            .expect("non-zero negative pixel scroll");
+        assert_eq!(dx.to_bits(), 5.0_f64.to_bits());
+        assert_eq!(dy.to_bits(), 9.0_f64.to_bits());
+
+        // Line units scale by CEF's 120-unit notch with the negated sign.
+        let (dx, dy) = wheel
+            .step(1.0, -2.0, ScrollUnit::Line)
+            .expect("non-zero line scroll");
+        assert_eq!(dx.to_bits(), (-120.0_f64).to_bits());
+        assert_eq!(dy.to_bits(), 240.0_f64.to_bits());
+
+        // Sub-unit remainders accumulate across events with the negated sign.
+        let (dx, dy) = wheel
+            .step(0.4, -0.4, ScrollUnit::Pixel)
+            .expect("first sub-pixel scroll");
+        assert_eq!(dx.to_bits(), (-0.0_f64).to_bits());
+        assert_eq!(dy.to_bits(), 0.0_f64.to_bits());
+        let (dx, dy) = wheel
+            .step(0.4, -0.4, ScrollUnit::Pixel)
+            .expect("second sub-pixel scroll carries remainder across -0.5/+0.5");
+        assert_eq!(dx.to_bits(), (-1.0_f64).to_bits());
+        assert_eq!(dy.to_bits(), 1.0_f64.to_bits());
+
+        // Zero-motion gesture-end events are dropped without sending a wheel event.
+        assert!(wheel.step(0.0, 0.0, ScrollUnit::Pixel).is_none());
     }
 
     #[cfg(target_os = "macos")]
