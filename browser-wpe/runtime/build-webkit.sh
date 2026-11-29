@@ -63,49 +63,58 @@ if [[ ! -f "$extracted_marker" ]]; then
     touch "$extracted_marker"
 fi
 
-# `Tools/wpe/dependencies/apt` sources this file and the release tarball does
-# not ship it, so upstream's own installer exits before installing anything.
-# Restore it from the tag the tarball was cut from rather than keeping a second,
-# hand-copied dependency list in this repository.
-glib_dependencies="$source_directory/Tools/glib/dependencies/apt"
-if [[ ! -f "$glib_dependencies" ]]; then
-    mkdir -p "$(dirname "$glib_dependencies")"
-    curl --fail --location --retry 3 --output "$glib_dependencies" "$glib_dependencies_url"
-    printf '%s  %s\n' "$glib_dependencies_sha256" "$glib_dependencies" | sha256sum --check
-    chmod +x "$glib_dependencies"
+if [[ "${WATERUI_WPE_PREBAKED:-0}" == "1" ]]; then
+    for required_tool in bwrap cmake ninja patchelf readelf xdg-dbus-proxy; do
+        command -v "$required_tool" >/dev/null || {
+            echo "missing prebaked WPE build dependency: $required_tool" >&2
+            exit 1
+        }
+    done
+else
+    # `Tools/wpe/dependencies/apt` sources this file and the release tarball does
+    # not ship it, so upstream's own installer exits before installing anything.
+    # Restore it from the tag the tarball was cut from rather than keeping a second,
+    # hand-copied dependency list in this repository.
+    glib_dependencies="$source_directory/Tools/glib/dependencies/apt"
+    if [[ ! -f "$glib_dependencies" ]]; then
+        mkdir -p "$(dirname "$glib_dependencies")"
+        curl --fail --location --retry 3 --output "$glib_dependencies" "$glib_dependencies_url"
+        printf '%s  %s\n' "$glib_dependencies_sha256" "$glib_dependencies" | sha256sum --check
+        chmod +x "$glib_dependencies"
+    fi
+
+    # Upstream's list mixes developer tooling in with the build dependencies, and
+    # two entries make the whole apt transaction unsatisfiable on a current CI
+    # image:
+    #   * `git-svn` pins `git (< 1:2.34.1-.)`, while GitHub's runner images install
+    #     git from a PPA — 2.55 against 22.04's 2.34. It is tooling for the SVN
+    #     workflow WebKit has long since left behind; nothing in this build reads
+    #     it. apt cannot install it, and one unusable package aborts everything
+    #     else with it.
+    #   * `libgstreamer1.0-dev` needs `libunwind-dev`, which apt does not pull in
+    #     on its own here.
+    # Drop the first from the list and install the second alongside our own
+    # additions, so the installer fails only for reasons that actually matter.
+    sed -i '/git-svn/d' \
+        "$glib_dependencies" \
+        "$source_directory/Tools/wpe/dependencies/apt"
+
+    # Before upstream's installer, not after: it is `libgstreamer1.0-dev` inside
+    # that installer's own list that needs this, so satisfying it afterwards is too
+    # late — the installer has already aborted the transaction.
+    sudo apt-get install -y --no-install-recommends libunwind-dev
+
+    sudo "$source_directory/Tools/wpe/install-dependencies"
+    sudo apt-get install -y --no-install-recommends \
+        bubblewrap \
+        cmake \
+        gstreamer1.0-plugins-base \
+        gstreamer1.0-plugins-good \
+        ninja-build \
+        patchelf \
+        pax-utils \
+        xdg-dbus-proxy
 fi
-
-# Upstream's list mixes developer tooling in with the build dependencies, and
-# two entries make the whole apt transaction unsatisfiable on a current CI
-# image:
-#   * `git-svn` pins `git (< 1:2.34.1-.)`, while GitHub's runner images install
-#     git from a PPA — 2.55 against 22.04's 2.34. It is tooling for the SVN
-#     workflow WebKit has long since left behind; nothing in this build reads
-#     it. apt cannot install it, and one unusable package aborts everything
-#     else with it.
-#   * `libgstreamer1.0-dev` needs `libunwind-dev`, which apt does not pull in
-#     on its own here.
-# Drop the first from the list and install the second alongside our own
-# additions, so the installer fails only for reasons that actually matter.
-sed -i '/git-svn/d' \
-    "$glib_dependencies" \
-    "$source_directory/Tools/wpe/dependencies/apt"
-
-# Before upstream's installer, not after: it is `libgstreamer1.0-dev` inside
-# that installer's own list that needs this, so satisfying it afterwards is too
-# late — the installer has already aborted the transaction.
-sudo apt-get install -y --no-install-recommends libunwind-dev
-
-sudo "$source_directory/Tools/wpe/install-dependencies"
-sudo apt-get install -y --no-install-recommends \
-    bubblewrap \
-    cmake \
-    gstreamer1.0-plugins-base \
-    gstreamer1.0-plugins-good \
-    ninja-build \
-    patchelf \
-    pax-utils \
-    xdg-dbus-proxy
 
 # `USE_LIBBACKTRACE` defaults on and is a hard requirement when it is, but no
 # Debian or Ubuntu release packages libbacktrace, so configuring fails on every

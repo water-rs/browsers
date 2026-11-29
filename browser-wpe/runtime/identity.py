@@ -9,8 +9,8 @@ resolved the package finds the runtime built for it.
 
 It is a digest of every tracked input that decides what the archive contains:
 the build and packaging scripts and the source pin under `runtime/`, the C
-bridge under `native/`, the licenses the packager copies in, the action that
-selects the compiler, and the workflow that provisions the build host. The
+bridge under `native/`, the licenses the packager copies in, the build
+container definition, and the workflow that provisions the build host. The
 crate manifest is not an input — it carries the identity — and the WebKit
 version it pins is checked against `runtime/source.toml`, which is one.
 
@@ -33,7 +33,7 @@ INPUTS = (
     "browser-wpe/native",
     "LICENSE-APACHE",
     "LICENSE-MIT",
-    ".github/actions/llvm-apt-source",
+    ".github/containers/wpe-build/Dockerfile",
     ".github/workflows/wpe-real-engine.yml",
 )
 CRATE = "waterui-browser-wpe"

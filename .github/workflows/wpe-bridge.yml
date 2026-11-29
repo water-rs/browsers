@@ -30,8 +30,7 @@ on:
       - Cargo.toml
       - Cargo.lock
       - .github/workflows/wpe-bridge.yml
-      - .github/apt-mirrors.txt
-      - .github/actions/llvm-apt-source/**
+      - .github/containers/wpe-build/Dockerfile
 
 concurrency:
   group: wpe-bridge-${{ github.ref }}
@@ -40,36 +39,17 @@ concurrency:
 jobs:
   bridge:
     name: Compile the C bridge
-    # The same provisioning the packaged runtime is built on, and not a choice:
-    # the prefix restored below holds headers and libraries produced by
-    # `wpe-real-engine.yml` on `ubuntu-22.04` with the Clang that
-    # `runtime/source.toml` pins through `maximum_glibc` and `minimum_clang`.
+    # Runs inside the same pinned Debian Bookworm container that builds
+    # `wpe-runtime-*.zip`, so the C bridge and test fixtures compile against the
+    # exact GLib/libsoup/json-glib/libdrm headers and ABI bundled in the archive
+    # without runtime package installation.
     runs-on: ubuntu-22.04
+    container:
+      image: ghcr.io/water-rs/wpe-build@sha256:1449eddcf557748370f7e89bebdc14fc9544e4ac81365e9fe3307287c728925c
+      options: --privileged
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/llvm-apt-source
-
-      # `native/CMakeLists.txt` asks pkg-config for five modules. Two of them —
-      # `wpe-webkit-2.0` and `wpe-platform-2.0` — come from the restored prefix;
-      # the other three are the host's, as they are when `build-runtime.sh`
-      # compiles the bridge after `Tools/wpe/install-dependencies` has run. WPE
-      # WebKit's own `Requires:` adds `glib-2.0` and `libsoup-3.0`, which
-      # `libglib2.0-dev` and `libsoup-3.0-dev` answer for.
-      - name: Install the bridge's build dependencies
-        run: |
-          # Prefer the official Ubuntu archives over the Azure mirror, which
-          # stalled this step past the job timeout.
-          sudo cp .github/apt-mirrors.txt /etc/apt/apt-mirrors.txt
-          sudo apt-get update
-          sudo apt-fast install -y --no-install-recommends \
-            cmake ninja-build pkg-config "$CLANG_PACKAGE" unzip gdb \
-            libglib2.0-dev libsoup-3.0-dev libjson-glib-dev libdrm-dev \
-            nasm libasound2-dev libva-dev libfontconfig1-dev libgbm-dev \
-            libxcb1-dev libpango1.0-dev libgdk-pixbuf-2.0-dev libgtk-4-dev \
-            libpipewire-0.3-dev libudev-dev libegl-dev libwayland-dev \
-            libxkbcommon-dev mesa-vulkan-drivers libvulkan1 \
-            bubblewrap xdg-dbus-proxy
 
       # The packaged runtime `wpe-real-engine.yml` publishes, one prerelease per
       # identity: `wpe-runtime-<version>-<identity>`, where the identity
@@ -139,14 +119,12 @@ jobs:
       # and the runtime build cannot drift apart.
       - name: Build the C bridge
         run: |
-          PKG_CONFIG_PATH="$WATERUI_WPE_PREFIX/lib/pkgconfig:$WATERUI_WPE_PREFIX/share/pkgconfig" \
+          PKG_CONFIG_PATH="$WATERUI_WPE_PREFIX/lib/pkgconfig:$WATERUI_WPE_PREFIX/share/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" \
           cmake \
             -S browser-wpe/native \
             -B bridge-build \
             -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_C_COMPILER="$CC" \
-            -DCMAKE_CXX_COMPILER="$CXX" \
             -DCMAKE_PREFIX_PATH="$WATERUI_WPE_PREFIX"
           cmake --build bridge-build
 
@@ -167,7 +145,7 @@ jobs:
           WATERUI_WPE_RUNTIME: ${{ env.WATERUI_WPE_PREFIX }}
           WATERUI_WPE_CONSOLE: "1"
         run: |
-          sudo sysctl -w kernel.core_pattern=/tmp/waterui-core.%E.%p
+          sysctl -w kernel.core_pattern=/tmp/waterui-core.%E.%p || true
           ulimit -c unlimited
           browser-wpe/runtime/run-with-crash-report.py \
             cargo nextest run -p waterui-browser-wpe \
