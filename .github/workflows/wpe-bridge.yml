@@ -50,6 +50,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+      - name: Trust workspace repository inside container
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       # The packaged runtime `wpe-real-engine.yml` publishes, one prerelease per
       # identity: `wpe-runtime-<version>-<identity>`, where the identity
@@ -133,6 +135,13 @@ jobs:
       # below exercises this commit's code.
       - name: Install the bridge into the runtime prefix
         run: cmake --install bridge-build --prefix "$WATERUI_WPE_PREFIX"
+
+      - name: Install rustup if missing
+        run: |
+          command -v rustup >/dev/null || {
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain none --profile minimal
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          }
 
       - uses: dtolnay/rust-toolchain@stable
       - uses: taiki-e/install-action@nextest
