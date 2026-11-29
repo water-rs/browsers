@@ -16,7 +16,10 @@ RUN apt-get update \
         > /etc/apt/sources.list.d/llvm-toolchain.list \
     && apt-get update \
     && apt-get install -y --no-install-recommends \
+        autoconf \
+        automake \
         autopoint \
+        autotools-dev \
         binutils \
         bison \
         bubblewrap \
@@ -32,8 +35,10 @@ RUN apt-get update \
         gettext \
         gh \
         git \
+        gobject-introspection \
         gperf \
         gsettings-desktop-schemas \
+        gsettings-desktop-schemas-dev \
         gstreamer1.0-gl \
         gstreamer1.0-libav \
         gstreamer1.0-plugins-bad \
@@ -53,15 +58,18 @@ RUN apt-get update \
         libcairo2-dev \
         libdrm-dev \
         libegl-dev \
+        libegl-mesa0 \
         libegl1-mesa-dev \
         libenchant-2-dev \
         libepoxy-dev \
         libevent-dev \
         libexpat1-dev \
+        libfile-copy-recursive-perl \
         libfontconfig1-dev \
         libgbm-dev \
         libgcrypt20-dev \
         libgdk-pixbuf-2.0-dev \
+        libgirepository1.0-dev \
         libgles2-mesa-dev \
         libglib2.0-bin \
         libglib2.0-dev \
@@ -75,12 +83,14 @@ RUN apt-get update \
         libicu-dev \
         libinput-dev \
         libjpeg-dev \
+        libjson-glib-dev \
         libkate-dev \
         liblcms2-dev \
         libmanette-0.2-dev \
         libmount-dev \
         libnghttp2-dev \
         libopenjp2-7-dev \
+        libopenxr-dev \
         libopus-dev \
         liborc-0.4-dev \
         libp11-kit-dev \
@@ -99,19 +109,24 @@ RUN apt-get update \
         libsystemd-dev \
         libtasn1-6-dev \
         libtheora-dev \
+        libtool \
+        libtool-bin \
         libudev-dev \
         libunwind-dev \
         libva-dev \
         libvorbis-dev \
         libvpx-dev \
+        libvulkan-volk-dev \
         libvulkan1 \
         libwayland-dev \
         libwebp-dev \
         libwoff-dev \
+        libxcb-cursor-dev \
         libxcb-glx0-dev \
         libxcb-xkb-dev \
         libxcb1-dev \
         libxkbcommon-dev \
+        libxml-libxml-perl \
         libxml2-dev \
         libxml2-utils \
         libxrandr-dev \
@@ -122,20 +137,25 @@ RUN apt-get update \
         meson \
         nasm \
         ninja-build \
+        p11-kit \
         patchelf \
         patch \
         pax-utils \
         pkg-config \
         python3 \
+        python3-dev \
         python3-gi \
         python3-setuptools \
         ruby \
+        ruby-highline \
+        ruby-json \
         unifdef \
         unzip \
         uuid-dev \
         wayland-protocols \
         xdg-dbus-proxy \
         xz-utils \
+        yasm \
         zlib1g-dev \
         zstd \
     && rm -rf /var/lib/apt/lists/*
