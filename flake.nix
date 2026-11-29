@@ -33,41 +33,86 @@
           pkgs = import nixpkgs { inherit system; };
           inherit (pkgs) lib;
 
+          # `--disable-new-dtags` emits DT_RPATH rather than DT_RUNPATH so
+          # process-wide dynamic lookup covers transitive DT_NEEDED entries of
+          # prebuilt Chromium/CEF shared libraries (`libcef.so`) without setting
+          # a global `LD_LIBRARY_PATH`.
           rpathFlags = pkgsList:
-            lib.concatMapStringsSep " " (p: "-rpath ${lib.getLib p}/lib") pkgsList;
+            "--disable-new-dtags " + lib.concatMapStringsSep " " (p: "-rpath ${lib.getLib p}/lib") pkgsList;
 
           desktopLibs = [
             pkgs.alsa-lib
-            pkgs.libva
+            pkgs.at-spi2-atk
+            pkgs.at-spi2-core
+            pkgs.atk
+            pkgs.cairo
+            pkgs.cups
+            pkgs.dbus
+            pkgs.expat
             pkgs.fontconfig
-            pkgs.libgbm
-            pkgs.mesa
-            pkgs.libglvnd
-            pkgs.libxcb
-            pkgs.glib
-            pkgs.pango
             pkgs.gdk-pixbuf
+            pkgs.glib
             pkgs.gtk4
+            pkgs.libdrm
+            pkgs.libgbm
+            pkgs.libglvnd
+            pkgs.libva
+            pkgs.libx11
+            pkgs.libxcb
+            pkgs.libxcomposite
+            pkgs.libxdamage
+            pkgs.libxext
+            pkgs.libxfixes
+            pkgs.libxkbcommon
+            pkgs.libxrandr
+            pkgs.libxshmfence
+            pkgs.mesa
+            pkgs.nspr
+            pkgs.nss
+            pkgs.pango
             pkgs.pipewire
+            pkgs.stdenv.cc.cc.lib
             pkgs.systemdLibs
             pkgs.wayland
             pkgs.wayland-protocols
-            pkgs.libxkbcommon
+            pkgs.zlib
           ];
 
           desktopRpathLibs = [
-            pkgs.libgbm
-            pkgs.mesa
-            pkgs.libglvnd
-            pkgs.wayland
-            pkgs.libxkbcommon
-            pkgs.libxcb
-            pkgs.libva
             pkgs.alsa-lib
-            pkgs.pipewire
-            pkgs.systemdLibs
+            pkgs.at-spi2-atk
+            pkgs.at-spi2-core
+            pkgs.atk
+            pkgs.cairo
+            pkgs.cups
+            pkgs.dbus
+            pkgs.expat
             pkgs.fontconfig
+            pkgs.gdk-pixbuf
+            pkgs.glib
             pkgs.gtk4
+            pkgs.libdrm
+            pkgs.libgbm
+            pkgs.libglvnd
+            pkgs.libva
+            pkgs.libx11
+            pkgs.libxcb
+            pkgs.libxcomposite
+            pkgs.libxdamage
+            pkgs.libxext
+            pkgs.libxfixes
+            pkgs.libxkbcommon
+            pkgs.libxrandr
+            pkgs.libxshmfence
+            pkgs.mesa
+            pkgs.nspr
+            pkgs.nss
+            pkgs.pango
+            pkgs.pipewire
+            pkgs.stdenv.cc.cc.lib
+            pkgs.systemdLibs
+            pkgs.wayland
+            pkgs.zlib
           ];
 
           gpuLibs = [

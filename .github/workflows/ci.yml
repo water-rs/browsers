@@ -95,7 +95,22 @@ jobs:
       # moves to a machine with a GPU, the same command runs every check.
       - name: Test the CEF runtime surfaces
         if: runner.os == 'Linux'
-        run: xvfb-run -a cargo test -p waterui-browser-cef --all-targets --features chromium,real-engine
+        run: |
+          cargo test -p waterui-browser-cef --all-targets --features chromium,real-engine --no-run
+          # Prebuilt `libcef.so` carries its own `DT_RUNPATH=$ORIGIN`, which prevents
+          # glibc from consulting the executable's `DT_RPATH` for `libcef.so`'s
+          # transitive `DT_NEEDED` libraries. Build first without `LD_LIBRARY_PATH`
+          # and scope the Nix runtime library paths strictly to running the test.
+          nix_rpath=""
+          prev=""
+          for tok in ${NIX_LDFLAGS:-}; do
+            if [ "$prev" = "-rpath" ]; then
+              nix_rpath="${nix_rpath:+${nix_rpath}:}${tok}"
+            fi
+            prev="$tok"
+          done
+          LD_LIBRARY_PATH="${nix_rpath}${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}" \
+            xvfb-run -a cargo test -p waterui-browser-cef --all-targets --features chromium,real-engine
       # macOS has a GPU and runs every check. Windows is the Linux case again:
       # the shared texture is a Direct3D shared handle there, a hosted Windows
       # runner offers only the WARP software adapter, and Chromium refuses the

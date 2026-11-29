@@ -76,10 +76,14 @@ jobs:
           test -n "$version"
           prefix="wpe-runtime-$version-"
           exact="$prefix$(browser-wpe/runtime/identity.py)"
+          # bookworm's gh CLI (2.23.0) predates `gh release list --json`, so query
+          # the REST API directly across all pages.
           # shellcheck disable=SC2016 # `$exact` and `$prefix` are jq's, bound by --arg
-          tag="$(gh release list --exclude-drafts --limit 1000 --json tagName,createdAt \
-            | jq -r --arg exact "$exact" --arg prefix "$prefix" \
-              'map(select(.tagName == $exact)) + (map(select(.tagName | startswith($prefix))) | sort_by(.createdAt) | reverse) | .[0].tagName // empty')"
+          tag="$(gh api --paginate "/repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+            | jq -s -r --arg exact "$exact" --arg prefix "$prefix" \
+              'add | map(select(.draft | not))
+              | (map(select(.tag_name == $exact)) + (map(select(.tag_name | startswith($prefix))) | sort_by(.created_at) | reverse))
+              | .[0].tag_name // empty')"
           if [[ -z "$tag" ]]; then
             echo "::error::No ${prefix}* release exists, so there is no WPE prefix to compile the bridge against. Run the 'WPE Real Engine' workflow once (Actions -> WPE Real Engine -> Run workflow); it builds and publishes the runtime, and every later run of this job downloads it in seconds."
             exit 1
