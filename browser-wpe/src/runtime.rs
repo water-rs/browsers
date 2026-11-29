@@ -24,8 +24,52 @@ use crate::abi::{
 };
 use crate::pump::{PumpDeadline, WpePollFd, WpeReadiness};
 
-/// Exact WPE `WebKit` line used by the bundled runtime.
-pub const WPE_WEBKIT_VERSION: &str = "2.54.2";
+/// Exact WPE `WebKit` line used by the bundled runtime, read from
+/// `runtime/source.toml` so the crate and packaged runtime cannot drift.
+pub const WPE_WEBKIT_VERSION: &str = parse_source_version(include_str!("../runtime/source.toml"));
+
+const fn parse_source_version(source_toml: &str) -> &str {
+    const PREFIX: &[u8] = b"version = \"";
+    let bytes = source_toml.as_bytes();
+    let mut line_start = 0;
+    while line_start <= bytes.len() {
+        let mut line_end = line_start;
+        while line_end < bytes.len() && bytes[line_end] != b'\n' {
+            line_end += 1;
+        }
+        let line_len = line_end - line_start;
+        if line_len >= PREFIX.len() {
+            let mut matched = true;
+            let mut i = 0;
+            while i < PREFIX.len() {
+                if bytes[line_start + i] != PREFIX[i] {
+                    matched = false;
+                    break;
+                }
+                i += 1;
+            }
+            if matched {
+                let value_start = line_start + PREFIX.len();
+                let mut value_end = value_start;
+                while value_end < line_end && bytes[value_end] != b'"' {
+                    value_end += 1;
+                }
+                assert!(
+                    value_end < line_end && value_end > value_start,
+                    "malformed version line in browser-wpe/runtime/source.toml"
+                );
+                let (_, rest) = bytes.split_at(value_start);
+                let (version, _) = rest.split_at(value_end - value_start);
+                let Ok(version) = core::str::from_utf8(version) else {
+                    panic!("non-UTF-8 version in browser-wpe/runtime/source.toml");
+                };
+                return version;
+            }
+        }
+        line_start = line_end + 1;
+    }
+    panic!("missing version in browser-wpe/runtime/source.toml");
+}
 
 /// How many descriptors a readiness report is asked for before it has to ask
 /// again with a larger buffer.
@@ -438,7 +482,16 @@ pub fn take_error(api: &RuntimeApi, error: *mut c_char) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::assert_abi_version;
+    use super::{WPE_WEBKIT_VERSION, assert_abi_version, parse_source_version};
+
+    #[test]
+    fn bundled_webkit_version_matches_manifest_pin() {
+        let manifest = include_str!("../Cargo.toml");
+        let (_, section) = manifest
+            .split_once("[package.metadata.waterui.wpe-runtime]")
+            .expect("wpe-runtime metadata section must exist");
+        assert_eq!(WPE_WEBKIT_VERSION, parse_source_version(section));
+    }
 
     #[test]
     fn the_loader_accepts_the_declared_abi() {
