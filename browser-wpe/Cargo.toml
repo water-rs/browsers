@@ -25,7 +25,7 @@ categories = ["gui", "web-programming"]
 # archive's contents, and CI fails a change that leaves it stale.
 [package.metadata.waterui.wpe-runtime]
 version = "2.54.3"
-identity = "2ac51096ff160bd3"
+identity = "e2a85e6319dad42c"
 bridge-abi = 6
 native-source = "native"
 

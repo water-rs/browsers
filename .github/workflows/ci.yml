@@ -43,11 +43,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
-      - name: Install Linux dependencies
+      - name: Setup Linux dependencies
         if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y nasm libasound2-dev libva-dev libfontconfig1-dev             libgbm-dev libxcb1-dev libglib2.0-dev libpango1.0-dev libgdk-pixbuf-2.0-dev             libgtk-4-dev libpipewire-0.3-dev libudev-dev libegl-dev libwayland-dev             libxkbcommon-dev mesa-vulkan-drivers libvulkan1 xvfb
+        uses: ./.github/actions/setup-linux-deps
+        with:
+          profile: desktop
+          gpu: "true"
+          runtime-fonts: "true"
+          xvfb: "true"
       # `shaderloom` compiles WGSL to DXIL on Windows through `dxc`
       - name: Install DirectX Shader Compiler
         if: runner.os == 'Windows'
@@ -92,7 +95,22 @@ jobs:
       # moves to a machine with a GPU, the same command runs every check.
       - name: Test the CEF runtime surfaces
         if: runner.os == 'Linux'
-        run: xvfb-run -a cargo test -p waterui-browser-cef --all-targets --features chromium,real-engine
+        run: |
+          cargo test -p waterui-browser-cef --all-targets --features chromium,real-engine --no-run
+          # Prebuilt `libcef.so` carries its own `DT_RUNPATH=$ORIGIN`, which prevents
+          # glibc from consulting the executable's `DT_RPATH` for `libcef.so`'s
+          # transitive `DT_NEEDED` libraries. Build first without `LD_LIBRARY_PATH`
+          # and scope the Nix runtime library paths strictly to running the test.
+          nix_rpath=""
+          prev=""
+          for tok in ${NIX_LDFLAGS:-}; do
+            if [ "$prev" = "-rpath" ]; then
+              nix_rpath="${nix_rpath:+${nix_rpath}:}${tok}"
+            fi
+            prev="$tok"
+          done
+          LD_LIBRARY_PATH="${nix_rpath}${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}" \
+            xvfb-run -a cargo test -p waterui-browser-cef --all-targets --features chromium,real-engine
       # macOS has a GPU and runs every check. Windows is the Linux case again:
       # the shared texture is a Direct3D shared handle there, a hosted Windows
       # runner offers only the WARP software adapter, and Chromium refuses the
@@ -133,10 +151,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
-      - name: Install Linux dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y nasm libasound2-dev libva-dev libfontconfig1-dev             libgbm-dev libxcb1-dev libglib2.0-dev libpango1.0-dev libgdk-pixbuf-2.0-dev             libgtk-4-dev libpipewire-0.3-dev libudev-dev libegl-dev libwayland-dev             libxkbcommon-dev mesa-vulkan-drivers libvulkan1
+      - name: Setup Linux dependencies
+        uses: ./.github/actions/setup-linux-deps
+        with:
+          profile: desktop
+          gpu: "false"
+          runtime-fonts: "false"
       # Saved from `main` only: a pull request restores the default branch's
       # entry anyway, and each branch saving two to three gigabytes of its own
       # is what fills the repository's cache quota and evicts the WPE entries
@@ -193,10 +213,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: ${{ steps.msrv.outputs.version }}
-      - name: Install Linux dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y nasm libasound2-dev libva-dev libfontconfig1-dev             libgbm-dev libxcb1-dev libglib2.0-dev libpango1.0-dev libgdk-pixbuf-2.0-dev             libgtk-4-dev libpipewire-0.3-dev libudev-dev libegl-dev libwayland-dev             libxkbcommon-dev mesa-vulkan-drivers libvulkan1
+      - name: Setup Linux dependencies
+        uses: ./.github/actions/setup-linux-deps
+        with:
+          profile: desktop
+          gpu: "false"
+          runtime-fonts: "false"
       # Saved from `main` only: a pull request restores the default branch's
       # entry anyway, and each branch saving two to three gigabytes of its own
       # is what fills the repository's cache quota and evicts the WPE entries

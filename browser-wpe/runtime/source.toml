@@ -9,6 +9,6 @@ source_sha256 = "787afd32ae23eac061621465390f44a462e874a9ebaba0b65521d7237fa8a5e
 glib_dependencies_url = "https://raw.githubusercontent.com/WebKit/WebKit/wpewebkit-2.54.3/Tools/glib/dependencies/apt"
 glib_dependencies_sha256 = "804229326b955e503e15c7b4547bb2658e11a2fb86aac37298c85195b73fdf30"
 released = "2026-11-17T00:00:00Z"
-maximum_glibc = "2.35"
+maximum_glibc = "2.36"
 minimum_clang = "18"
 smoke_timeout_seconds = "60"

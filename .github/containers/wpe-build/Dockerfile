@@ -14,6 +14,8 @@ RUN apt-get update \
     && test "$(gpg --show-keys --with-colons /usr/share/keyrings/apt.llvm.org.asc | awk -F: '/^fpr:/ {print $10; exit}')" = "6084F3CF814B57C1CF12EFD515CF4D18AF4F7421" \
     && echo "deb [signed-by=/usr/share/keyrings/apt.llvm.org.asc] https://apt.llvm.org/bookworm/ llvm-toolchain-bookworm-${MINIMUM_CLANG} main" \
         > /etc/apt/sources.list.d/llvm-toolchain.list \
+    && echo "deb http://deb.debian.org/debian bookworm-backports main" \
+        > /etc/apt/sources.list.d/bookworm-backports.list \
     && apt-get update \
     && apt-get install -y --no-install-recommends \
         autoconf \
@@ -56,7 +58,6 @@ RUN apt-get update \
         libavif-dev \
         libbz2-dev \
         libcairo2-dev \
-        libdrm-dev \
         libegl-dev \
         libegl-mesa0 \
         libegl1-mesa-dev \
@@ -133,7 +134,6 @@ RUN apt-get update \
         libxslt1-dev \
         libyuv-dev \
         mesa-common-dev \
-        mesa-vulkan-drivers \
         meson \
         nasm \
         ninja-build \
@@ -152,12 +152,17 @@ RUN apt-get update \
         unifdef \
         unzip \
         uuid-dev \
+        vulkan-tools \
         wayland-protocols \
         xdg-dbus-proxy \
         xz-utils \
         yasm \
         zlib1g-dev \
         zstd \
+    && apt-get install -y --no-install-recommends -t bookworm-backports \
+        libdrm-dev \
+        mesa-vulkan-drivers \
+    && XDG_RUNTIME_DIR=/tmp vulkaninfo 2>/dev/null | grep -Eq 'shaderFloat16[[:space:]]*=[[:space:]]*true' \
     && rm -rf /var/lib/apt/lists/*
 
 ENV CC="clang-${MINIMUM_CLANG}" \

@@ -125,9 +125,18 @@ cmake --install "$bridge_build_directory"
 # and `package-runtime.py` compiles and checks them into the artifact. They are
 # installed here, beside the packaging that needs them, so the WebKit build
 # stage — and the cache keyed on its script — does not change for them.
-sudo apt-get install -y --no-install-recommends \
-    gsettings-desktop-schemas \
-    libglib2.0-bin
+if [[ "${WATERUI_WPE_PREBAKED:-0}" == "1" ]]; then
+    for required_tool in glib-compile-schemas gsettings; do
+        command -v "$required_tool" >/dev/null || {
+            echo "missing prebaked WPE packaging dependency: $required_tool" >&2
+            exit 1
+        }
+    done
+else
+    sudo apt-get install -y --no-install-recommends \
+        gsettings-desktop-schemas \
+        libglib2.0-bin
+fi
 
 python3 "$runtime_directory/package-runtime.py" \
     --architecture "$architecture" \

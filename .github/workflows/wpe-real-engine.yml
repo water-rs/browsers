@@ -53,7 +53,7 @@ on:
       - browser-wpe/native/**
       - LICENSE-APACHE
       - LICENSE-MIT
-      - .github/actions/llvm-apt-source/**
+      - .github/containers/wpe-build/Dockerfile
       - .github/workflows/wpe-real-engine.yml
 
 # A `main` push publishes the identity of its own commit, which a later push must
@@ -108,14 +108,14 @@ jobs:
   real-engine:
     name: Real engine tests / ${{ matrix.architecture }}
     needs: identity
-    # 22.04 is what the packaged artifact is built on: `build-runtime.sh`
-    # refuses to package against a glibc newer than the `maximum_glibc` floor in
-    # `runtime/source.toml`, so this is the provisioning a shipped runtime gets,
-    # on both architectures. The same file's `minimum_clang` is the toolchain
-    # upstream's development SDK builds this WebKit with; the jammy archive
-    # stops at Clang 15, so `llvm-apt-source` takes it from apt.llvm.org, which
-    # carries it for both, and selects it explicitly.
+    # The packaged artifact is built inside a pinned Debian Bookworm container
+    # (`glibc 2.36`, matching `maximum_glibc` in `runtime/source.toml`) with
+    # `minimum_clang`, `gcc-12`/`g++-12`, and all WPE build/runtime tools baked
+    # in at image build time.
     runs-on: ${{ matrix.runner }}
+    container:
+      image: ghcr.io/water-rs/wpe-build@sha256:7c4a3e2ab1cfabd87f9482be88d6bd8e47419914f884a5790724592e2979a197
+      options: --privileged
     timeout-minutes: 360
     strategy:
       fail-fast: false
@@ -132,27 +132,9 @@ jobs:
       ARCHIVE: waterui-wpe-${{ needs.identity.outputs.version }}-linux-${{ matrix.architecture }}.zip
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/llvm-apt-source
+      - name: Trust workspace repository inside container
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: dtolnay/rust-toolchain@stable
-      # The same native dependencies `ci.yml` installs, plus the Vulkan loader
-      # and its software implementation: the runtime hands frames over as
-      # DMA-BUFs and both the smoke run at the end of `build-runtime.sh` and the
-      # real-engine checks import them through wgpu. `bubblewrap` and
-      # `xdg-dbus-proxy` are the host tools the packaged runtime launches its
-      # web processes through — `WpeRuntimePaths::validate` insists on both, and
-      # `build-runtime.sh` installs them itself, so this step is what a cache
-      # hit needs. The pinned Clang is for the WebKit build, `gcc-12`/`g++-12` supply
-      # the libstdc++ `build-runtime.sh` pins it to, and `gdb` is what
-      # `run-smoke.py` reaches for when the smoke dies on a signal: without it
-      # a crash reports a bare status and no stack.
-      - name: Install Linux dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends nasm libasound2-dev libva-dev \
-            libfontconfig1-dev libgbm-dev libxcb1-dev libglib2.0-dev libpango1.0-dev \
-            libgdk-pixbuf-2.0-dev libgtk-4-dev libpipewire-0.3-dev libudev-dev libegl-dev \
-            libwayland-dev libxkbcommon-dev mesa-vulkan-drivers libvulkan1 \
-            bubblewrap unzip xdg-dbus-proxy "$CLANG_PACKAGE" gcc-12 g++-12 gdb
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: wpe-real-engine
@@ -211,7 +193,7 @@ jobs:
       - name: Build the WPE runtime from source
         if: needs.identity.outputs.published != 'true' && steps.runtime.outputs.cache-hit != 'true'
         run: |
-          sudo sysctl -w kernel.core_pattern=/tmp/waterui-core.%E.%p
+          sysctl -w kernel.core_pattern=/tmp/waterui-core.%E.%p || true
           ulimit -c unlimited
           browser-wpe/runtime/build-runtime.sh runtime-artifacts
 
@@ -271,7 +253,7 @@ jobs:
       # bridge script that throws says so instead of timing out in silence.
       - name: Test the WPE surfaces against the real engine
         run: |
-          sudo sysctl -w kernel.core_pattern=/tmp/waterui-core.%E.%p
+          sysctl -w kernel.core_pattern=/tmp/waterui-core.%E.%p || true
           ulimit -c unlimited
           WATERUI_WPE_CONSOLE=1 \
             browser-wpe/runtime/run-with-crash-report.py cargo nextest run \
