@@ -33,11 +33,11 @@ use waterui_chromium::{
     CdpError, ChromiumConfiguration, ChromiumEvent, ChromiumPageHandle, ChromiumProfile,
     CustomChromiumController, PageMode, ScreenshotFormat,
 };
-#[cfg(feature = "chromium")]
-use waterui_core::SerialDispatch;
 #[cfg(feature = "webview")]
 use waterui_core::{Computed, Signal};
 use waterui_url::Url;
+#[cfg(feature = "chromium")]
+use waterui_watcher_set::SerialDispatch;
 #[cfg(feature = "webview")]
 use waterui_watcher_set::WatcherSet;
 #[cfg(feature = "webview")]
