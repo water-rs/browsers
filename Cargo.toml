@@ -56,6 +56,6 @@ waterui-webview = { git = "https://github.com/water-rs/waterui", branch = "main"
 # and waterui's workspace both patch it onto the git source so every `Str`
 # in the graph is the same crate.
 suiteki = { git = "https://github.com/water-rs/suiteki", branch = "main" }
-nami = { git = "https://github.com/water-rs/nami", branch = "main" }
-nami-core = { git = "https://github.com/water-rs/nami", branch = "main" }
-nami-derive = { git = "https://github.com/water-rs/nami", branch = "main" }
+waterkit-build = { git = "https://github.com/water-rs/waterkit", branch = "main" }
+waterkit-core = { git = "https://github.com/water-rs/waterkit", branch = "main" }
+waterkit-deeplink = { git = "https://github.com/water-rs/waterkit", branch = "main" }
