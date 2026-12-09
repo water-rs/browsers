@@ -5,8 +5,8 @@ use std::rc::Rc;
 use cef::{ImplBrowser, ImplBrowserHost, ImplFrame};
 use cookie::{Expiration, SameSite};
 use serde_json::Value;
-use suiteki::Str;
 use waterui_accessibility::{AccessibilityRole, default_role};
+use waterui_core::Str;
 use waterui_core::{Computed, Environment, Metadata, Retain, Signal, View};
 use waterui_url::Url;
 use waterui_webview::{

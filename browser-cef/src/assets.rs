@@ -24,7 +24,7 @@ use cef::{
     SchemeOptions, SchemeRegistrar, WrapResourceHandler, WrapSchemeHandlerFactory, rc::Rc as _,
     wrap_resource_handler, wrap_scheme_handler_factory,
 };
-use suiteki::Str;
+use waterui_core::Str;
 use waterui_webview::assets::{self, ASSET_HOST, ASSET_ORIGIN, ASSET_SCHEME, AssetServer};
 
 /// Declares the `waterui` asset scheme to CEF; called once per process from
