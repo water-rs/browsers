@@ -33,7 +33,6 @@ real-engine = ["cef-runtime", "webview", "chromium"]
 webview = [
     "dep:cookie",
     "dep:keycode",
-    "dep:suiteki",
     "dep:waterui-watcher-set",
     "dep:waterui-webview",
 ]
@@ -60,7 +59,6 @@ waterui-accessibility = { version = "0.5.1", git = "https://github.com/water-rs/
 waterui-chromium = { version = "0.5.1", optional = true }
 waterui-core = { version = "0.5.1" }
 waterui-graphics = { version = "0.5.1", features = ["gpu"] }
-suiteki = { git = "https://github.com/water-rs/suiteki.git", branch = "main", optional = true }
 waterui-watcher-set = { version = "0.5.1", optional = true }
 waterui-url = { version = "0.5.1" }
 waterui-webview = { version = "0.5.1", optional = true }
@@ -93,15 +91,15 @@ objc2-security = { version = "0.3", features = [
     "SecStaticCode",
 ] }
 wgpu = "30.0.1"
-wgpu-external-frame = { version = "0.4.0", git = "https://github.com/water-rs/wgpu-external-frame.git", branch = "main" }
+wgpu-external-frame = "0.4.1"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 wgpu = "30.0.1"
-wgpu-external-frame = { version = "0.4.0", git = "https://github.com/water-rs/wgpu-external-frame.git", branch = "main" }
+wgpu-external-frame = "0.4.1"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 wgpu = "30.0.1"
-wgpu-external-frame = { version = "0.4.0", git = "https://github.com/water-rs/wgpu-external-frame.git", branch = "main" }
+wgpu-external-frame = "0.4.1"
 
 [dev-dependencies]
 askama = "0.16"

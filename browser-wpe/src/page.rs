@@ -20,7 +20,7 @@ use std::rc::{Rc, Weak};
 use crate::frame::BrowserFrame;
 use futures::channel::oneshot;
 use num_traits::ToPrimitive as _;
-use suiteki::Str;
+use waterui_core::Str;
 use waterui_url::Url;
 use waterui_watcher_set::WatcherSet;
 use waterui_webview::{BackendEvent, WebViewError, WebViewEvent, bridge};

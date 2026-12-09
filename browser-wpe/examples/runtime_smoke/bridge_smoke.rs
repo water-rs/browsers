@@ -9,8 +9,8 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use futures::channel::oneshot;
-use suiteki::Str;
 use waterui_browser_wpe::WpeRuntime;
+use waterui_core::Str;
 use waterui_url::Url;
 use waterui_webview::{BridgeOrigins, JsReply, OriginPolicy};
 
