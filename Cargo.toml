@@ -29,33 +29,13 @@ undocumented_unsafe_blocks = "warn"
 multiple_crate_versions = "allow"
 
 [patch.crates-io]
-# wgpu's Metal backend reads `kCGColorSpace*` globals to negotiate extended
-# Display P3; the water-rs fork backport carries the fix WaterUI pins.
-naga = { git = "https://github.com/water-rs/wgpu", branch = "fix/metal-shared-memory-v30" }
-naga-types = { git = "https://github.com/water-rs/wgpu", branch = "fix/metal-shared-memory-v30" }
-wgpu = { git = "https://github.com/water-rs/wgpu", branch = "fix/metal-shared-memory-v30" }
-wgpu-core = { git = "https://github.com/water-rs/wgpu", branch = "fix/metal-shared-memory-v30" }
-wgpu-core-deps-apple = { git = "https://github.com/water-rs/wgpu", branch = "fix/metal-shared-memory-v30" }
-wgpu-core-deps-emscripten = { git = "https://github.com/water-rs/wgpu", branch = "fix/metal-shared-memory-v30" }
-wgpu-core-deps-windows-linux-android = { git = "https://github.com/water-rs/wgpu", branch = "fix/metal-shared-memory-v30" }
-wgpu-hal = { git = "https://github.com/water-rs/wgpu", branch = "fix/metal-shared-memory-v30" }
-wgpu-naga-bridge = { git = "https://github.com/water-rs/wgpu", branch = "fix/metal-shared-memory-v30" }
-wgpu-types = { git = "https://github.com/water-rs/wgpu", branch = "fix/metal-shared-memory-v30" }
-shaderloom = { git = "https://github.com/water-rs/shaderloom", branch = "main" }
 # The browser crates ask for the published `waterui-*` semver lines like every
 # extracted WaterUI package does; this repo's graph resolves them against the
 # `main` branch of water-rs/waterui and WaterUI's own workspace patches them
 # onto its `path` members, so a consumer gets one copy either way.
-waterui-chromium = { git = "https://github.com/water-rs/waterui", branch = "main" }
-waterui-core = { git = "https://github.com/water-rs/waterui", branch = "main" }
-waterui-graphics = { git = "https://github.com/water-rs/waterui", branch = "main" }
-waterui-url = { git = "https://github.com/water-rs/waterui", branch = "main" }
-waterui-watcher-set = { git = "https://github.com/water-rs/waterui", branch = "main" }
-waterui-webview = { git = "https://github.com/water-rs/waterui", branch = "main" }
-# waterui's manifest asks for the published `suiteki` semver line; this repo
-# and waterui's workspace both patch it onto the git source so every `Str`
-# in the graph is the same crate.
-suiteki = { git = "https://github.com/water-rs/suiteki", branch = "main" }
-waterkit-build = { git = "https://github.com/water-rs/waterkit", branch = "main" }
-waterkit-core = { git = "https://github.com/water-rs/waterkit", branch = "main" }
-waterkit-deeplink = { git = "https://github.com/water-rs/waterkit", branch = "main" }
+waterui-chromium = { git = "https://github.com/water-rs/waterui", branch = "feat/upgrade-wgpu-31" }
+waterui-core = { git = "https://github.com/water-rs/waterui", branch = "feat/upgrade-wgpu-31" }
+waterui-graphics = { git = "https://github.com/water-rs/waterui", branch = "feat/upgrade-wgpu-31" }
+waterui-url = { git = "https://github.com/water-rs/waterui", branch = "feat/upgrade-wgpu-31" }
+waterui-watcher-set = { git = "https://github.com/water-rs/waterui", branch = "feat/upgrade-wgpu-31" }
+waterui-webview = { git = "https://github.com/water-rs/waterui", branch = "feat/upgrade-wgpu-31" }
