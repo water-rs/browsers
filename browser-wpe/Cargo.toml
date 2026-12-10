@@ -42,7 +42,7 @@ nami = { version = "0.14", optional = true }
 num-traits = { version = "0.2", default-features = false }
 serde = { version = "1.0", features = ["derive"], optional = true }
 serde_json = { version = "1.0", optional = true }
-waterui-accessibility = { version = "0.5.1", git = "https://github.com/water-rs/waterui", branch = "feat/upgrade-wgpu-31" }
+waterui-accessibility = { version = "0.5.1", git = "https://github.com/water-rs/waterui", branch = "main" }
 waterui-core = { version = "0.5.1" }
 waterui-url = { version = "0.5.1", optional = true }
 waterui-watcher-set = { version = "0.5.1", optional = true }
