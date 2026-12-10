@@ -108,6 +108,7 @@ fn create_texture(
         format,
         usage: SLOT_USAGE,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     })
 }
 

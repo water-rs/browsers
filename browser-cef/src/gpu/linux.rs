@@ -89,7 +89,7 @@ impl AcceleratedFrameSink for LinuxFrameSink {
                 );
                 self.device
                     .poll(wgpu::PollType::Wait {
-                        submission_index: Some(submission),
+                        submission_index: submission,
                         timeout: None,
                     })
                     .expect("the CEF DMA-BUF copy failed");
