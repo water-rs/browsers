@@ -42,17 +42,17 @@ nami = { version = "0.14", optional = true }
 num-traits = { version = "0.2", default-features = false }
 serde = { version = "1.0", features = ["derive"], optional = true }
 serde_json = { version = "1.0", optional = true }
-waterui-accessibility = { version = "0.5.1", git = "https://github.com/water-rs/waterui", branch = "main" }
-waterui-core = { version = "0.5.1" }
-waterui-url = { version = "0.5.1", optional = true }
-waterui-watcher-set = { version = "0.5.1", optional = true }
-waterui-webview = { version = "0.5.1", optional = true }
+waterui-accessibility = { version = ">=0.5.1, <0.7", git = "https://github.com/water-rs/waterui", branch = "main" }
+waterui-core = { version = ">=0.5.1, <0.7" }
+waterui-url = { version = ">=0.5.1, <0.7", optional = true }
+waterui-watcher-set = { version = ">=0.5.1, <0.7", optional = true }
+waterui-webview = { version = ">=0.5.1, <0.7", optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 futures-timer = "3"
 keycode = { version = "1.0", optional = true }
 kurbo = "0.13"
-waterui-graphics = { version = "0.5.1", features = ["gpu"] }
+waterui-graphics = { version = ">=0.5.1, <0.7", features = ["gpu"] }
 wgpu = "31.0.1"
 wgpu-external-frame = "0.5.0"
 xkeysym = { version = "0.2.1", optional = true }
